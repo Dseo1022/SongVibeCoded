@@ -1,113 +1,18 @@
-import { useEffect, useState } from "react";
+import { memo } from "react";
+import { Heart } from "lucide-react";
 
-export default function CurrentTrack({ onTrackChange }) {
-  const [track, setTrack] = useState(null);
+import { albumArt } from "../spotify/api";
+import { accent, accentLight } from "../theme";
 
-  useEffect(() => {
-    const fetchCurrentTrack = async () => {
-      try {
-        let token = localStorage.getItem(
-          "spotify_access_token"
-        );
-
-        if (!token) {
-          console.log("No token found");
-          return;
-        }
-
-        const response = await fetch(
-          "https://api.spotify.com/v1/me/player/currently-playing",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          }
-        );
-
-        console.log("Spotify status:", response.status);
-
-        // nothing playing
-        if (response.status === 204) {
-          setTrack(null);
-          return;
-        }
-
-        // expired token
-        if (response.status === 401) {
-          console.log("Token expired");
-
-          const refreshToken = localStorage.getItem(
-            "spotify_refresh_token"
-          );
-
-          const refreshResponse = await fetch(
-            "http://127.0.0.1:3001/refresh",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({
-                refresh_token: refreshToken
-              })
-            }
-          );
-
-          const refreshData =
-            await refreshResponse.json();
-
-          token = refreshData.access_token;
-
-          localStorage.setItem(
-            "spotify_access_token",
-            token
-          );
-
-          localStorage.setItem(
-            "spotify_token_expiration",
-            Date.now() +
-              refreshData.expires_in * 1000
-          );
-
-          return fetchCurrentTrack();
-        }
-
-        const data = await response.json();
-
-        console.log("Spotify data:", data);
-
-        if (!data.item) {
-          setTrack(null);
-          return;
-        }
-
-        setTrack(data.item);
-
-        if (onTrackChange) {
-          onTrackChange(data.item);
-        }
-      } catch (err) {
-        console.log("Track fetch error:", err);
-      }
-    };
-
-    fetchCurrentTrack();
-
-    const interval = setInterval(
-      fetchCurrentTrack,
-      1000
-    );
-
-    return () => clearInterval(interval);
-  }, [onTrackChange]);
-
+function CurrentTrack({ track, liked, onToggleLike }) {
   if (!track) {
     return (
       <div
         style={{
           color: "white",
           marginTop: "30px",
-          fontSize: "1.2rem"
+          fontSize: "1.2rem",
+          fontFamily: "Space Grotesk"
         }}
       >
         No song playing
@@ -123,20 +28,15 @@ export default function CurrentTrack({ onTrackChange }) {
         gap: "20px",
         marginTop: "30px",
         padding: "16px 24px",
-        borderRadius: "20px",
-        background: "rgba(255,255,255,0.05)",
-        backdropFilter: "blur(12px)",
-        border: "1px solid rgba(255,255,255,0.08)"
+        borderRadius: "20px"
       }}
     >
       <img
-        src={track.album.images[0].url}
+        src={albumArt(track)}
         alt="album art"
-        style={{
-          width: 70,
-          height: 70,
-          borderRadius: "12px"
-        }}
+        width={70}
+        height={70}
+        style={{ borderRadius: "12px" }}
       />
 
       <div>
@@ -144,7 +44,9 @@ export default function CurrentTrack({ onTrackChange }) {
           style={{
             color: "white",
             fontSize: "1.2rem",
-            fontWeight: "bold"
+            fontWeight: "600",
+            fontFamily: "Space Grotesk",
+            letterSpacing: "1px"
           }}
         >
           {track.name}
@@ -152,8 +54,12 @@ export default function CurrentTrack({ onTrackChange }) {
 
         <div
           style={{
-            color: "#c084fc",
-            marginTop: "4px"
+            color: accentLight(0.3),
+            marginTop: "4px",
+            fontFamily: "Space Grotesk",
+            fontWeight: "300",
+            letterSpacing: "1px",
+            fontSize: "0.9rem"
           }}
         >
           {track.artists
@@ -161,6 +67,32 @@ export default function CurrentTrack({ onTrackChange }) {
             .join(", ")}
         </div>
       </div>
+
+      {/* save to Liked Songs */}
+      <button
+        onClick={onToggleLike}
+        title={liked ? "Remove from Liked Songs" : "Save to Liked Songs"}
+        style={{
+          border: "none",
+          background: "transparent",
+          color: accent(),
+          cursor: "pointer",
+          padding: 0,
+          marginLeft: "6px",
+          display: "flex",
+          transition: "transform 0.15s ease",
+          filter: liked
+            ? `drop-shadow(0 0 8px ${accent(0.6)})`
+            : "none"
+        }}
+      >
+        <Heart
+          size={24}
+          fill={liked ? "currentColor" : "none"}
+        />
+      </button>
     </div>
   );
 }
+
+export default memo(CurrentTrack);

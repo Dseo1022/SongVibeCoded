@@ -9,7 +9,11 @@ const scopes = [
   "user-read-email",
   "user-read-private",
   "user-modify-playback-state",
-  "user-read-playback-state"
+  "user-read-playback-state",
+  "user-library-read",
+  "user-library-modify",
+  "playlist-read-private",
+  "playlist-read-collaborative"
 ];
 
 export const loginUrl =

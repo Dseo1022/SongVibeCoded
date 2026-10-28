@@ -82,6 +82,7 @@ app.post("/refresh", async (req, res) => {
 
     res.json({
       access_token: response.data.access_token,
+      refresh_token: response.data.refresh_token,
       expires_in: response.data.expires_in
     });
   } catch (err) {
