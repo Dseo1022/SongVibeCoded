@@ -13,26 +13,49 @@ body,
   background: black;
 }
 
-@keyframes twinkle {
-  0% {
-    opacity: 0.15;
-    transform: scale(0.8);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1.45);
-  }
-
-  100% {
-    opacity: 0.2;
-    transform: scale(0.9);
-  }
-}
-
 /* registered so the album color can fade instead of jumping */
 @property --accent {
   syntax: "<color>";
   inherits: true;
   initial-value: rgb(124, 58, 237);
+}
+
+/* the album's palette for the nebulae (set every frame while fading) */
+@property --star-1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(124, 58, 237);
+}
+
+@property --star-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(79, 70, 229);
+}
+
+@property --star-3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(192, 38, 211);
+}
+
+/* nebulae drift and swell */
+@keyframes nebula-drift-a {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+
+  to {
+    transform: translate(90px, -50px) scale(1.15);
+  }
+}
+
+@keyframes nebula-drift-b {
+  from {
+    transform: translate(0, 0) scale(1.1) rotate(0deg);
+  }
+
+  to {
+    transform: translate(-80px, 60px) scale(0.95) rotate(12deg);
+  }
 }

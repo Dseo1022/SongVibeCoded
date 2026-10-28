@@ -311,6 +311,22 @@ export default function usePlayback() {
     );
   }, [control]);
 
+  // Spotify can't jump into the queue, so skip forward one song at a time
+  const skipAhead = useCallback(async (count) => {
+    setIsPlaying(true);
+    setPosition({ ms: 0, at: Date.now(), playing: true });
+
+    for (let i = 0; i < count; i++) {
+      if (!(await control("/me/player/next", "POST"))) return;
+    }
+
+    clearTimeout(timer.current);
+    timer.current = setTimeout(
+      () => pollRef.current(),
+      AFTER_SKIP_MS
+    );
+  }, [control]);
+
   return {
     track,
     isPlaying,
@@ -327,6 +343,7 @@ export default function usePlayback() {
     seek,
     playFrom,
     playContext,
+    skipAhead,
     next: useCallback(() => skip("next"), [skip]),
     previous: useCallback(
       () => skip("previous"),

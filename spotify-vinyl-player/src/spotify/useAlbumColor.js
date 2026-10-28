@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 // used before the first album loads and for black-and-white covers
 export const DEFAULT_COLOR = "124,58,237";
 
+// purple, plus a blue and a pink so the default sky isn't one flat color
+export const DEFAULT_PALETTE = [DEFAULT_COLOR, "79,70,229", "192,38,211"];
+
 // small is plenty for picking a color, and fast
 const SAMPLE_SIZE = 32;
 
@@ -11,6 +14,13 @@ const HUE_BUCKETS = 24;
 
 // below this the cover has no real color to pick
 const MIN_COLOR_WEIGHT = 0.02;
+
+// how many colors make up a cover's palette
+const PALETTE_SIZE = 3;
+
+// palette colors closer than this many buckets (15 degrees each) count as
+// the same color
+const MIN_BUCKET_GAP = 2;
 
 // so we never sample the same cover twice
 const cache = new Map();
@@ -46,9 +56,26 @@ function hslToRgb(h, s, l) {
   return [f(0), f(8), f(4)].map((v) => Math.round(v * 255));
 }
 
-// the most common vivid hue on the cover, brightened so it glows on black
-function pickColor(pixels) {
-  const buckets = [...Array(HUE_BUCKETS)].map(() => ({
+// brightened so it glows on black
+function glowColor(bucket) {
+  const [h, s, l] = rgbToHsl(
+    bucket.r / bucket.weight,
+    bucket.g / bucket.weight,
+    bucket.b / bucket.weight
+  );
+
+  return hslToRgb(
+    h,
+    Math.max(s, 0.6),
+    Math.min(0.65, Math.max(0.5, l))
+  ).join(",");
+}
+
+// the cover's most common vivid hues, most common first. Covers with fewer
+// distinct colors repeat their main one, so there are always PALETTE_SIZE
+function pickPalette(pixels) {
+  const buckets = [...Array(HUE_BUCKETS)].map((_, index) => ({
+    index,
     weight: 0,
     r: 0,
     g: 0,
@@ -76,28 +103,29 @@ function pickColor(pixels) {
     bucket.b += b * weight;
   }
 
-  const best = buckets.reduce((a, b) =>
-    b.weight > a.weight ? b : a
-  );
+  // distance around the color wheel, in buckets
+  const gap = (a, b) => {
+    const d = Math.abs(a.index - b.index);
+    return Math.min(d, HUE_BUCKETS - d);
+  };
 
-  if (!total || best.weight / total < MIN_COLOR_WEIGHT) {
-    return DEFAULT_COLOR;
+  const picked = [];
+  for (const bucket of [...buckets].sort((a, b) => b.weight - a.weight)) {
+    if (picked.length === PALETTE_SIZE) break;
+    if (!total || bucket.weight / total < MIN_COLOR_WEIGHT) break;
+    if (picked.some((other) => gap(bucket, other) < MIN_BUCKET_GAP)) continue;
+    picked.push(bucket);
   }
 
-  const [h, s, l] = rgbToHsl(
-    best.r / best.weight,
-    best.g / best.weight,
-    best.b / best.weight
-  );
+  // black-and-white covers get the default sky
+  if (!picked.length) return DEFAULT_PALETTE;
 
-  return hslToRgb(
-    h,
-    Math.max(s, 0.6),
-    Math.min(0.65, Math.max(0.5, l))
-  ).join(",");
+  const colors = picked.map(glowColor);
+  while (colors.length < PALETTE_SIZE) colors.push(colors[0]);
+  return colors;
 }
 
-function loadColor(url) {
+function loadPalette(url) {
   return new Promise((resolve) => {
     const img = new Image();
 
@@ -116,24 +144,27 @@ function loadColor(url) {
         context.drawImage(img, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
 
         resolve(
-          pickColor(
+          pickPalette(
             context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data
           )
         );
       } catch {
-        resolve(DEFAULT_COLOR);
+        resolve(DEFAULT_PALETTE);
       }
     };
 
-    img.onerror = () => resolve(DEFAULT_COLOR);
+    img.onerror = () => resolve(DEFAULT_PALETTE);
     img.src = url;
   });
 }
 
-export function getAlbumColor(url) {
-  if (!cache.has(url)) cache.set(url, loadColor(url));
+export function getAlbumPalette(url) {
+  if (!cache.has(url)) cache.set(url, loadPalette(url));
   return cache.get(url);
 }
+
+export const getAlbumColor = (url) =>
+  getAlbumPalette(url).then((palette) => palette[0]);
 
 // "r,g,b" for the cover; keeps the last color while the next one loads,
 // starting from `initial` (pass null to know when nothing has loaded yet)
@@ -155,4 +186,25 @@ export default function useAlbumColor(url, initial = DEFAULT_COLOR) {
   }, [url]);
 
   return color;
+}
+
+// ["r,g,b", ...] the cover's main colors, most common first
+export function useAlbumPalette(url) {
+  const [palette, setPalette] = useState(DEFAULT_PALETTE);
+
+  useEffect(() => {
+    if (!url) return;
+
+    let cancelled = false;
+
+    getAlbumPalette(url).then((next) => {
+      if (!cancelled) setPalette(next);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+
+  return palette;
 }

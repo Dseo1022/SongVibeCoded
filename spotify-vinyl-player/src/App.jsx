@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Library, LogOut, Volume2, VolumeX } from "lucide-react";
 
 import VinylPlayer from "./components/VinylPlayer";
@@ -7,60 +7,15 @@ import PlaybackControls from "./components/PlaybackControls";
 import ProgressBar from "./components/ProgressBar";
 import VolumeKnob from "./components/VolumeKnob";
 import Crate from "./components/Crate";
+import Sky from "./components/Sky";
 
 import { loginUrl } from "./spotify/auth";
 import { albumArt, hasToken, logout } from "./spotify/api";
 import usePlayback from "./spotify/usePlayback";
 import useLiked from "./spotify/useLiked";
-import useAlbumColor from "./spotify/useAlbumColor";
+import { useAlbumPalette } from "./spotify/useAlbumColor";
 import { isMuted, setMuted } from "./audio/vinylSounds";
-import { accent, accentDark, accentLight } from "./theme";
-
-// realistic stars, generated once when the page loads
-const stars = [...Array(180)].map((_, i) => ({
-  id: i,
-  size: Math.random() * 3.2 + 0.4,
-  top: Math.random() * 100,
-  left: Math.random() * 100,
-  opacity: Math.random() * 0.8 + 0.1,
-  duration: Math.random() * 6 + 2,
-  variant: Math.floor(Math.random() * 3)
-}));
-
-// memo so the 180 stars don't re-render on every playback update
-const Starfield = memo(function Starfield() {
-  return stars.map((star) => (
-    <div
-      key={star.id}
-      style={{
-        position: "absolute",
-        width: star.size,
-        height: star.size,
-        borderRadius: "50%",
-        top: `${star.top}%`,
-        left: `${star.left}%`,
-        opacity: star.opacity,
-
-        background:
-          star.variant === 0
-            ? "#ffffff"
-            : star.variant === 1
-            ? "#cbd5e1"
-            : accentLight(0.4),
-
-        boxShadow:
-          star.size > 2
-            ? `0 0 ${star.size * 5}px rgba(255,255,255,0.35)`
-            : "none",
-
-        filter:
-          star.size > 2 ? "blur(0.4px)" : "none",
-
-        animation: `twinkle ${star.duration}s ease-in-out infinite alternate`
-      }}
-    />
-  ));
-});
+import { accent, accentDark } from "./theme";
 
 export default function App() {
   const loggedIn = hasToken();
@@ -91,12 +46,15 @@ export default function App() {
     seek,
     playFrom,
     playContext,
+    skipAhead,
     next,
     previous
   } = usePlayback();
 
-  // the whole page takes its color from the current album
-  const albumColor = useAlbumColor(albumArt(track));
+  // the whole page takes its colors from the current album; the main one
+  // tints everything, all of them tint the sky
+  const palette = useAlbumPalette(albumArt(track));
+  const albumColor = palette[0];
 
   const { liked, toggleLike } = useLiked(track?.id);
 
@@ -188,25 +146,15 @@ export default function App() {
         alignItems: "center",
         flexDirection: "column",
         gap: "30px",
+        // keeps the sky's negative z-index above this background
+        isolation: "isolate",
         "--accent": `rgb(${albumColor})`,
         transition: "--accent 0.8s ease",
         background: `radial-gradient(circle at top, ${accentDark(0.85)} 0%, ${accentDark(0.97)} 40%, #000000 100%)`
       }}
     >
-      {/* subtle cosmic glow */}
-      <div
-        style={{
-          position: "absolute",
-          width: 700,
-          height: 700,
-          borderRadius: "50%",
-          background:
-            `radial-gradient(circle, ${accent(0.06)}, transparent 70%)`,
-          filter: "blur(100px)"
-        }}
-      />
-
-      <Starfield />
+      {/* paused while the crate covers it */}
+      <Sky palette={palette} paused={crateOpen} />
 
       {/* top-right buttons */}
       <div
@@ -312,6 +260,7 @@ export default function App() {
           open={crateOpen}
           onClose={closeCrate}
           onPick={playContext}
+          onSkipAhead={skipAhead}
         />
       )}
 
