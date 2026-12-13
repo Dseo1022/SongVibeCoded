@@ -425,7 +425,7 @@ const Sleeve = memo(function Sleeve({
   );
 });
 
-function Crate({ open, onClose, onPick, onSkipAhead }) {
+function Crate({ open, onClose, onPick, onSkipAhead, nowPlaying }) {
   const [saved] = useState(loadSaved);
 
   const [tab, setTab] = useState(
@@ -441,9 +441,56 @@ function Crate({ open, onClose, onPick, onSkipAhead }) {
   const [playlist, setPlaylist] = useState(
     saved.tab === "playlists" ? saved.playlist ?? null : null
   );
-  const playlistIndex = useRef(saved.playlistIndex ?? 0);
+  const [playlistIndex, setPlaylistIndex] = useState(
+    saved.playlistIndex ?? 0
+  );
+
+  // the playing album, or the playing song in its playlist, to bring to the
+  // front once it's loaded; where the crate was, in case it isn't found
+  const [focus, setFocus] = useState(null);
+
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+
+    const kind = nowPlaying?.contextUri.split(":")[1];
+    if (open && (kind === "album" || kind === "playlist")) {
+      setFocus({ ...nowPlaying, fallback: { tab, playlist, selected } });
+      setTab(kind === "album" ? "albums" : "playlists");
+      if (playlist?.uri !== nowPlaying.contextUri) setPlaylist(null);
+      setFlipped(null);
+    }
+  }
 
   const { records, status, forbidden, retry } = useCrate(open, tab, playlist);
+
+  if (focus && status !== "loading") {
+    if (playlist) {
+      // inside the playing playlist: find the song
+      const i = records.findIndex((record) =>
+        focus.trackUris.includes(record.uri)
+      );
+      setSelected(Math.max(0, i));
+      setFocus(null);
+    } else {
+      const i = records.findIndex((record) => record.uri === focus.contextUri);
+
+      if (i === -1) {
+        // not in the saved albums or playlists, so go back to where we were
+        setTab(focus.fallback.tab);
+        setPlaylist(focus.fallback.playlist);
+        setSelected(focus.fallback.selected);
+        setFocus(null);
+      } else if (tab === "playlists") {
+        // open it, then find the song once its songs are in
+        setPlaylist(records[i]);
+        setPlaylistIndex(i);
+      } else {
+        setSelected(i);
+        setFocus(null);
+      }
+    }
+  }
 
   const drag = useRef(null);
   // true when the last press was a drag, so it doesn't also count as a click
@@ -483,13 +530,13 @@ function Crate({ open, onClose, onPick, onSkipAhead }) {
           playlist,
           // the queue changes, so it always starts at the next song
           selected: tab === "queue" ? 0 : savedIndex,
-          playlistIndex: playlistIndex.current
+          playlistIndex
         })
       );
     } catch {
       // storage can be unavailable; the crate just won't be remembered
     }
-  }, [tab, playlist, savedIndex]);
+  }, [tab, playlist, savedIndex, playlistIndex]);
 
   const flip = (step) =>
     setSelected((i) =>
@@ -504,7 +551,7 @@ function Crate({ open, onClose, onPick, onSkipAhead }) {
   };
 
   const openPlaylist = (record) => {
-    playlistIndex.current = records.indexOf(record);
+    setPlaylistIndex(records.indexOf(record));
     setPlaylist(record);
     setSelected(0);
     setQuery("");
@@ -513,7 +560,7 @@ function Crate({ open, onClose, onPick, onSkipAhead }) {
 
   const closePlaylist = () => {
     setPlaylist(null);
-    setSelected(playlistIndex.current);
+    setSelected(playlistIndex);
     setQuery("");
   };
 

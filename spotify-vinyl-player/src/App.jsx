@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Library, LogOut, Volume2, VolumeX } from "lucide-react";
 
 import VinylPlayer from "./components/VinylPlayer";
@@ -32,6 +32,7 @@ export default function App() {
 
   const {
     track,
+    contextUri,
     isPlaying,
     position,
     notice,
@@ -55,6 +56,19 @@ export default function App() {
   // tints everything, all of them tint the sky
   const palette = useAlbumPalette(albumArt(track));
   const albumColor = palette[0];
+
+  // what's playing and where from, so the crate can open to it; a song can
+  // play under a different uri than the one its playlist lists it by
+  const nowPlaying = useMemo(
+    () =>
+      track && contextUri
+        ? {
+            contextUri,
+            trackUris: [track.uri, track.linked_from?.uri].filter(Boolean)
+          }
+        : null,
+    [track, contextUri]
+  );
 
   const { liked, toggleLike } = useLiked(track?.id);
 
@@ -261,6 +275,7 @@ export default function App() {
           onClose={closeCrate}
           onPick={playContext}
           onSkipAhead={skipAhead}
+          nowPlaying={nowPlaying}
         />
       )}
 

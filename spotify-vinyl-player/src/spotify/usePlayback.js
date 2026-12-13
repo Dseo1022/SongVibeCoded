@@ -46,6 +46,9 @@ export default function usePlayback() {
   const [track, setTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
+  // the album or playlist the song is playing from, if any
+  const [contextUri, setContextUri] = useState(null);
+
   // progress from Spotify plus when we got it, so the bar can tick between polls
   const [position, setPosition] = useState({
     ms: 0,
@@ -96,6 +99,7 @@ export default function usePlayback() {
 
         if (res?.status === 204) {
           setTrack(null);
+          setContextUri(null);
           setIsPlaying(false);
           setPosition({ ms: 0, at: 0, playing: false });
         } else if (res?.ok) {
@@ -106,6 +110,7 @@ export default function usePlayback() {
           setTrack((prev) =>
             prev?.id === item?.id ? prev : item
           );
+          setContextUri(data.context?.uri ?? null);
           setIsPlaying(data.is_playing);
 
           if (Date.now() - modeChangedAt.current > MODE_HOLD_MS) {
@@ -281,6 +286,7 @@ export default function usePlayback() {
   // play an album or playlist from the start, or from one of its songs
   const playContext = useCallback(async (uri, trackUri) => {
     setIsPlaying(true);
+    setContextUri(uri);
     setPosition({ ms: 0, at: Date.now(), playing: true });
 
     const ok = await control("/me/player/play", "PUT", NOTICES, {
@@ -329,6 +335,7 @@ export default function usePlayback() {
 
   return {
     track,
+    contextUri,
     isPlaying,
     position,
     notice,
